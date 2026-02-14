@@ -1,0 +1,19 @@
+⚠ [5395/5396] Replayed Main
+warning: ././././Main.lean:69:8: declaration uses 'sorry'
+info: ././././Main.lean:79:0: yOverlap : AARectangle → AARectangle → Prop
+info: ././././Main.lean:80:0: xOverlap : AARectangle → AARectangle → Prop
+info: ././././Main.lean:81:0: yCover : ℝ → AARectangle → Prop
+info: ././././Main.lean:82:0: xCover : ℝ → AARectangle → Prop
+info: ././././Main.lean:83:0: lineAligned : AARectangle → AARectangle → Prop
+info: ././././Main.lean:84:0: xConflictDegree : AARectangle → List AARectangle → ℕ
+info: ././././Main.lean:136:0: sortByXConflictDegree : List AARectangle → List AARectangle
+info: ././././Main.lean:137:0: yOverlapsAll : AARectangle → List AARectangle → Prop
+info: ././././Main.lean:138:0: sortedGreedyAux : List AARectangle → List AARectangle → List AARectangle → List AARectangle × List AARectangle
+info: ././././Main.lean:139:0: sortedGreedy : List AARectangle → List AARectangle × List AARectangle
+warning: ././././Main.lean:148:8: declaration uses 'sorry'
+warning: ././././Main.lean:156:8: declaration uses 'sorry'
+info: ././././Main.lean:184:0: computeY0 : List AARectangle → ℝ
+info: ././././Main.lean:185:0: computeX0 : List AARectangle → ℝ
+warning: ././././Main.lean:197:8: declaration uses 'sorry'
+warning: ././././Main.lean:202:8: declaration uses 'sorry'
+Build completed successfully.

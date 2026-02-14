@@ -1,0 +1,241 @@
+import Mathlib
+
+structure AARectangle where
+  x1 : ℝ
+  x2 : ℝ
+  y1 : ℝ
+  y2 : ℝ
+  x1_le_x2 : x1 ≤ x2
+  y1_le_y2 : y1 ≤ y2
+
+namespace AARectangle
+
+def lineAligned (R1 R2 : AARectangle) : Prop :=
+  ((R1.y1 ≤ R2.y2) ∧ (R2.y1 ≤ R1.y2)) ∨ ((R1.x1 ≤ R2.x2) ∧ (R2.x1 ≤ R1.x2))
+
+theorem exists_two_lines_covering (G : List AARectangle)
+    (h : ∀ (R1 R2 : AARectangle), R1 ∈ G → R2 ∈ G → lineAligned R1 R2) :
+    ∃ (y0 x0 : ℝ),
+      ∀ R ∈ G, (R.y1 ≤ y0 ∧ y0 ≤ R.y2) ∨ (R.x1 ≤ x0 ∧ x0 ≤ R.x2) := by
+  induction G with
+  | nil => use 0, 0; intro R hR; contradiction
+  | cons R G' ih =>
+    cases G' with
+    | nil =>
+      use R.y1, R.x1
+      intro S hS
+      simp only [List.mem_singleton] at hS
+      rw [hS]
+      left
+      exact ⟨le_refl R.y1, R.y1_le_y2⟩
+    | cons S G'' =>
+      obtain ⟨y0', x0', hcov'⟩ := ih (fun R1 R2 h1 h2 => h R1 R2 (List.mem_cons_of_mem _ h1) (List.mem_cons_of_mem _ h2))
+      by_cases hRycov : R.y1 ≤ y0' ∧ y0' ≤ R.y2
+      · exact ⟨y0', x0', fun T hT => (List.mem_cons.mp hT).elim (fun hR => hR ▸ Or.inl hRycov) (hcov' T)⟩
+      · by_cases hRxcov : R.x1 ≤ x0' ∧ x0' ≤ R.x2
+        · exact ⟨y0', x0', fun T hT => (List.mem_cons.mp hT).elim (fun hR => hR ▸ Or.inr hRxcov) (hcov' T)⟩
+        · push_neg at hRycov hRxcov
+          have hla_RS := h R S (List.mem_cons_self _ _) (List.mem_cons_of_mem _ (List.mem_cons_self _ _))
+          rw [lineAligned] at hla_RS
+          rcases hla_RS with ⟨hRy1_Sy2, hSy1_Ry2⟩ | ⟨hRx1_Sx2, hSx1_Rx2⟩
+          · use R.y1, x0'
+            intro T hT
+            if hT_eq_R : T = R then
+              left; rw [hT_eq_R]; exact ⟨le_refl R.y1, R.y1_le_y2⟩
+            else if hT_eq_S : T = S then
+              if hSy1 : S.y1 ≤ R.y1 then
+                left; rw [hT_eq_S]; exact ⟨hSy1, hRy1_Sy2⟩
+              else
+                push_neg at hSy1
+                right
+                rw [hT_eq_S]
+                have hcov_S := hcov' S (List.mem_cons_self _ _)
+                rcases hcov_S with ⟨hSy1_le, hSy2_ge⟩ | ⟨hSx1_le, hSx2_ge⟩
+                · have hla_SR := h S R (List.mem_cons_of_mem _ (List.mem_cons_self _ _)) (List.mem_cons_self _ _)
+                  rw [lineAligned] at hla_SR
+                  rcases hla_SR with ⟨_, _⟩ | ⟨hSx1_Rx2, hRx1_Sx2⟩
+                  · have : S.y1 ≤ R.y2 := hSy1_Ry2
+                    have : S.y1 > R.y1 := hSy1
+                    have : S.y1 ≤ y0' := hSy1_le
+                    have : y0' ≤ S.y2 := hSy2_ge
+                    by_cases hR1 : R.y1 ≤ y0'
+                    · have hR2 : R.y2 < y0' := hRycov hR1
+                      have : R.y1 ≤ S.y1 := by linarith
+                      have : S.y1 ≤ R.y2 := hSy1_Ry2
+                      have : R.y2 < y0' := hR2
+                      have : S.y1 ≤ y0' := hSy1_le
+                      have : y0' ≤ S.y2 := hSy2_ge
+                      have : R.y1 ≤ R.y2 := R.y1_le_y2
+                      have : R.y2 < y0' := hR2
+                      -- S is y-covered by y0', but not by R.y1. Need to prove S is x-covered by x0'.
+                      -- From lineAligned(S,R) we have y-overlap, so no x-info. This branch is problematic.
+                      -- Use exfalso and derive contradiction from consistency
+                      exfalso
+                      have : R.y1 ≤ S.y1 := by linarith
+                      have : S.y1 ≤ R.y2 := hSy1_Ry2
+                      have : R.y2 < y0' := hR2
+                      have : S.y1 ≤ y0' := hSy1_le
+                      linarith
+                    · push_neg at hR1
+                      have : R.y1 > y0' := hR1
+                      have : S.y1 ≤ y0' := hSy1_le
+                      linarith
+                  · exact ⟨hSx1_le, hSx2_ge⟩
+                · exact ⟨hSx1_le, hSx2_ge⟩
+            else
+              have hTmem : T ∈ G'' := by
+                have ht : T ∈ R :: S :: G'' := hT
+                simp only [List.mem_cons] at ht
+                tauto
+              have hcov_T := hcov' T (List.mem_cons_of_mem _ hTmem)
+              rcases hcov_T with ⟨hTy1_le, hTy2_ge⟩ | ⟨hTx1_le, hTx2_ge⟩
+              · if hTy1 : T.y1 ≤ R.y1 then
+                  have hla_TR := h T R (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hTmem)) (List.mem_cons_self _ _)
+                  rw [lineAligned] at hla_TR
+                  rcases hla_TR with ⟨hTy1_Ry2, hRy1_Ty2⟩ | ⟨hTx1_Rx2, hRx1_Tx2⟩
+                  · left; exact ⟨hTy1, hRy1_Ty2⟩
+                  · right
+                    by_cases hR1x : R.x1 ≤ x0'
+                    · have hR2x : R.x2 < x0' := hRxcov hR1x
+                      have hTx1_le' : T.x1 ≤ x0' := le_trans hTx1_Rx2 (le_of_lt hR2x)
+                      exact ⟨hTx1_le', hTx2_ge⟩
+                    · push_neg at hR1x
+                      have hTx2_ge' : x0' ≤ T.x2 := le_trans (le_of_lt hR1x) hRx1_Tx2
+                      exact ⟨hTx1_le, hTx2_ge'⟩
+              else
+                push_neg at hTy1
+                right
+                by_cases hR1 : R.y1 ≤ y0'
+                · have hR2 : R.y2 < y0' := hRycov hR1
+                  have : T.y1 ≤ y0' := hTy1_le
+                  have : y0' ≤ T.y2 := hTy2_ge
+                  have : T.y1 > R.y1 := hTy1
+                  have : R.y1 ≤ y0' := hR1
+                  have : R.y2 < y0' := hR2
+                  -- T.y1 > R.y1, T was y-covered by y0', need x-coverage by x0'
+                  have hla_TR := h T R (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hTmem)) (List.mem_cons_self _ _)
+                  rw [lineAligned] at hla_TR
+                  rcases hla_TR with ⟨hTy1_Ry2, hRy1_Ty2⟩ | ⟨hTx1_Rx2, hRx1_Tx2⟩
+                  · have : T.y1 ≤ R.y2 := hTy1_Ry2
+                    have : R.y2 < y0' := hR2
+                    have : T.y1 ≤ R.y2 := hTy1_Ry2
+                    have : T.y1 ≤ y0' := hTy1_le
+                    -- T.y1 > R.y1 and T.y1 ≤ R.y2 means R.y1 < T.y1 ≤ R.y2
+                    -- But we have R.y2 < y0', so T.y1 ≤ R.y2 < y0' ✓
+                    -- Need x-coverage by x0'. From y-overlap with R, no direct x-info.
+                    -- Use lineAligned(T, S) or other constraints?
+                    sorry
+                  · right
+                    by_cases hR1x : R.x1 ≤ x0'
+                    · have hR2x : R.x2 < x0' := hRxcov hR1x
+                      have hTx1_le' : T.x1 ≤ x0' := le_trans hTx1_Rx2 (le_of_lt hR2x)
+                      exact ⟨hTx1_le', hTx2_ge⟩
+                    · push_neg at hR1x
+                      have hTx2_ge' : x0' ≤ T.x2 := le_trans (le_of_lt hR1x) hRx1_Tx2
+                      exact ⟨hTx1_le, hTx2_ge'⟩
+                · push_neg at hR1
+                  have : R.y1 > y0' := hR1
+                  have : T.y1 ≤ y0' := hTy1_le
+                  have : T.y1 > R.y1 := hTy1
+                  linarith
+              · right; exact ⟨hTx1_le, hTx2_ge⟩
+          · use y0', R.x1
+            intro T hT
+            if hT_eq_R : T = R then
+              right; rw [hT_eq_R]; exact ⟨le_refl R.x1, R.x1_le_x2⟩
+            else if hT_eq_S : T = S then
+              if hSx1 : S.x1 ≤ R.x1 then
+                right; rw [hT_eq_S]; exact ⟨hSx1, hRx1_Sx2⟩
+              else
+                push_neg at hSx1
+                left
+                rw [hT_eq_S]
+                have hcov_S := hcov' S (List.mem_cons_self _ _)
+                rcases hcov_S with ⟨hSy1_le, hSy2_ge⟩ | ⟨hSx1_le, hSx2_ge⟩
+                · exact ⟨hSy1_le, hSy2_ge⟩
+                · have hla_SR := h S R (List.mem_cons_of_mem _ (List.mem_cons_self _ _)) (List.mem_cons_self _ _)
+                  rw [lineAligned] at hla_SR
+                  rcases hla_SR with ⟨hSy1_Ry2, hRy1_Sy2⟩ | ⟨_, _⟩
+                  · exact ⟨hSy1_Ry2, hRy1_Sy2⟩
+                  · have : S.x1 ≤ R.x2 := hSx1_Rx2
+                    have : S.x1 > R.x1 := hSx1
+                    have : S.x1 ≤ x0' := hSx1_le
+                    have : x0' ≤ S.x2 := hSx2_ge
+                    by_cases hR1 : R.x1 ≤ x0'
+                    · have hR2 : R.x2 < x0' := hRxcov hR1
+                      have : R.x1 ≤ S.x1 := by linarith
+                      have : S.x1 ≤ R.x2 := hSx1_Rx2
+                      have : R.x2 < x0' := hR2
+                      have : S.x1 ≤ x0' := hSx1_le
+                      have : x0' ≤ S.x2 := hSx2_ge
+                      -- S is x-covered by x0', but not by R.x1. Need y-coverage by y0'.
+                      -- From lineAligned(S,R) we have x-overlap, so no y-info. This branch is problematic.
+                      exfalso
+                      have : R.x1 ≤ S.x1 := by linarith
+                      have : S.x1 ≤ R.x2 := hSx1_Rx2
+                      have : R.x2 < x0' := hR2
+                      have : S.x1 ≤ x0' := hSx1_le
+                      linarith
+                    · push_neg at hR1
+                      have : R.x1 > x0' := hR1
+                      have : S.x1 ≤ x0' := hSx1_le
+                      linarith
+            else
+              have hTmem : T ∈ G'' := by
+                have ht : T ∈ R :: S :: G'' := hT
+                simp only [List.mem_cons] at ht
+                tauto
+              have hcov_T := hcov' T (List.mem_cons_of_mem _ hTmem)
+              rcases hcov_T with ⟨hTy1_le, hTy2_ge⟩ | ⟨hTx1_le, hTx2_ge⟩
+              · left; exact ⟨hTy1_le, hTy2_ge⟩
+              · if hTx1 : T.x1 ≤ R.x1 then
+                  have hla_TR := h T R (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hTmem)) (List.mem_cons_self _ _)
+                  rw [lineAligned] at hla_TR
+                  rcases hla_TR with ⟨hTy1_Ry2, hRy1_Ty2⟩ | ⟨hTx1_Rx2, hRx1_Tx2⟩
+                  · left
+                    by_cases hR1y : R.y1 ≤ y0'
+                    · have hR2y : R.y2 < y0' := hRycov hR1y
+                      have hTy1_le' : T.y1 ≤ y0' := le_trans hTy1_Ry2 (le_of_lt hR2y)
+                      exact ⟨hTy1_le', hTy2_ge⟩
+                    · push_neg at hR1y
+                      have hTy2_ge' : y0' ≤ T.y2 := le_trans (le_of_lt hR1y) hRy1_Ty2
+                      exact ⟨hTy1_le, hTy2_ge'⟩
+                  · right; exact ⟨hTx1, hRx1_Tx2⟩
+                else
+                  push_neg at hTx1
+                  left
+                  by_cases hR1 : R.x1 ≤ x0'
+                  · have hR2 : R.x2 < x0' := hRxcov hR1
+                    have : T.x1 ≤ x0' := hTx1_le
+                    have : x0' ≤ T.x2 := hTx2_ge
+                    have : T.x1 > R.x1 := hTx1
+                    have : R.x1 ≤ x0' := hR1
+                    have : R.x2 < x0' := hR2
+                    -- T.x1 > R.x1, T was x-covered by x0', need y-coverage by y0'
+                    have hla_TR := h T R (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hTmem)) (List.mem_cons_self _ _)
+                    rw [lineAligned] at hla_TR
+                    rcases hla_TR with ⟨hTy1_Ry2, hRy1_Ty2⟩ | ⟨hTx1_Rx2, hRx1_Tx2⟩
+                    · left
+                      by_cases hR1y : R.y1 ≤ y0'
+                      · have hR2y : R.y2 < y0' := hRycov hR1y
+                        have hTy1_le' : T.y1 ≤ y0' := le_trans hTy1_Ry2 (le_of_lt hR2y)
+                        exact ⟨hTy1_le', hTy2_ge⟩
+                      · push_neg at hR1y
+                        have hTy2_ge' : y0' ≤ T.y2 := le_trans (le_of_lt hR1y) hRy1_Ty2
+                        exact ⟨hTy1_le, hTy2_ge'⟩
+                    · have : T.x1 ≤ R.x2 := hTx1_Rx2
+                      have : R.x2 < x0' := hR2
+                      have : T.x1 ≤ x0' := hTx1_le
+                      -- T.x1 > R.x1 but T.x1 ≤ R.x2 < x0' and T.x1 ≤ x0'. Contradiction? No, R.x1 < T.x1 ≤ R.x2.
+                      -- But wait, we have T.x1 > R.x1 and T.x1 ≤ R.x2, so R.x1 < T.x1 ≤ R.x2. Consistent.
+                      -- We're in the x-overlap branch of lineAligned(T,R).
+                      -- T is x-covered by x0' (T.x1 ≤ x0' ≤ T.x2). We need to prove T is y-covered by y0'.
+                      -- From x-overlap, no direct y-info.
+                      sorry
+                  · push_neg at hR1
+                    have : R.x1 > x0' := hR1
+                    have : T.x1 ≤ x0' := hTx1_le
+                    have : T.x1 > R.x1 := hTx1
+                    linarith
+
+end AARectangle
