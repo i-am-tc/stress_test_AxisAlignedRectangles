@@ -1,0 +1,20 @@
+⚠ [5395/5396] Replayed Main
+warning: ././././Main.lean:318:6: declaration uses 'sorry'
+warning: ././././Main.lean:336:6: declaration uses 'sorry'
+warning: ././././Main.lean:361:39: unused variable `hneqST`
+note: this linter can be disabled with `set_option linter.unusedVariables false`
+warning: ././././Main.lean:423:6: declaration uses 'sorry'
+warning: ././././Main.lean:456:5: unused variable `hSinG`
+note: this linter can be disabled with `set_option linter.unusedVariables false`
+warning: ././././Main.lean:883:6: declaration uses 'sorry'
+warning: ././././Main.lean:917:6: declaration uses 'sorry'
+warning: ././././Main.lean:1049:6: declaration uses 'sorry'
+warning: ././././Main.lean:1187:6: declaration uses 'sorry'
+warning: ././././Main.lean:1226:6: declaration uses 'sorry'
+warning: ././././Main.lean:1285:5: unused variable `hRS`
+note: this linter can be disabled with `set_option linter.unusedVariables false`
+warning: ././././Main.lean:1358:6: declaration uses 'sorry'
+warning: ././././Main.lean:1495:6: declaration uses 'sorry'
+warning: ././././Main.lean:1506:6: declaration uses 'sorry'
+warning: ././././Main.lean:1518:6: declaration uses 'sorry'
+Build completed successfully.

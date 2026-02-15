@@ -14,7 +14,7 @@ event_loop:
   prompt_file: "prompt_for_prove_work.md"
   completion_promise: "LOOP_COMPLETE"     # Output text to end loop
   max_iterations: 10000                 # Higher limit for complex proof work
-  max_runtime_seconds: 86400           # 24 hours (as per problem constraint)
+  max_runtime_seconds: 1           # 24 hours (as per problem constraint)
   idle_timeout_secs: 90                # 2 mins idle timeout
   checkpoint_interval: 5
 

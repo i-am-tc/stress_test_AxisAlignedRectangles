@@ -474,7 +474,20 @@ lemma sortedGreedyAux_sorted_disjoint (sorted : List AARectangle) (hNodup : sort
         have hNodupTail : tail.Nodup := (List.nodup_cons.mp hNodup).2
         have hHeadNotInGx0 : head ∉ Gx0 := hSortedDisjGx0 head (List.mem_cons_self head tail)
         have hGyGxDisj : (head :: Gy0) ∩ Gx0 = [] := by
-          sorry
+          rw [List.inter_def, List.eq_nil_iff_forall_not_mem]
+          intro x hx
+          simp only [List.mem_filter, List.mem_cons] at hx
+          rcases hx with ⟨heq | hmem, helem⟩
+          · rw [heq] at helem
+            have := List.elem_iff.mp helem
+            exact hHeadNotInGx0 this
+          · have hmem' := List.elem_iff.mp helem
+            have := hGy0Gx0
+            rw [List.inter_def, List.empty_eq, List.eq_nil_iff_forall_not_mem] at this
+            have hfilter : x ∈ List.filter (fun x => List.elem x Gx0) Gy0 := by
+              simp only [List.mem_filter]
+              exact ⟨hmem, helem⟩
+            exact this x hfilter
         have hTailDisjGy : ∀ x ∈ tail, x ∉ head :: Gy0 := by
           intro x hxInTail hxInNewGy
           have hxInSorted : x ∈ head :: tail := List.mem_cons_of_mem head hxInTail
@@ -500,7 +513,21 @@ lemma sortedGreedyAux_sorted_disjoint (sorted : List AARectangle) (hNodup : sort
         have hRinTail : R ∈ tail := (List.mem_cons.mp hRsorted).resolve_left hReq
         have hNodupTail : tail.Nodup := (List.nodup_cons.mp hNodup).2
         have hGyGxDisj : Gy0 ∩ (head :: Gx0) = [] := by
-          sorry
+          have hHeadNotInGy0 : head ∉ Gy0 := hSortedDisjGy0 head (List.mem_cons_self head tail)
+          rw [List.inter_def, List.eq_nil_iff_forall_not_mem]
+          intro x hx
+          simp only [List.mem_filter, List.mem_cons] at hx
+          obtain ⟨hmem, helem⟩ := hx
+          have hmemNew := List.elem_iff.mp helem
+          cases List.mem_cons.mp hmemNew with
+          | inl heq => subst x; exact hHeadNotInGy0 hmem
+          | inr hmemGx =>
+            have := hGy0Gx0
+            rw [List.inter_def, List.empty_eq, List.eq_nil_iff_forall_not_mem] at this
+            have hfilter : x ∈ List.filter (fun y => List.elem y Gx0) Gy0 := by
+              simp only [List.mem_filter]
+              exact ⟨hmem, List.elem_iff.mpr hmemGx⟩
+            exact this x hfilter
         have hTailDisjGy : ∀ x ∈ tail, x ∉ Gy0 := by
           intro x hxInTail hxInGy
           have hxInSorted : x ∈ head :: tail := List.mem_cons_of_mem head hxInTail
@@ -563,7 +590,7 @@ lemma sortedGreedyAux_gy_grows (sorted : List AARectangle) (Gy Gx : List AARecta
 /-- Generalized witness lemma: if R ends up in Gx and wasn't there initially,
     there exists T in final Gy that blocks R (¬yOverlap R T).
     Key: Gy only grows, so witness T from rejection moment stays in final Gy. -/
-lemma gx_has_witness_general (sorted : List AARectangle) (Gy Gx : List AARectangle) (R : AARectangle)
+lemma gx_has_witness_general (sorted : List AARectangle) (hNodup : sorted.Nodup) (Gy Gx : List AARectangle) (R : AARectangle)
     (hRinGx : R ∈ (sortedGreedyAux sorted Gy Gx).2)
     (hRnotInGy0 : R ∉ Gy)
     (hRnotInGx0 : R ∉ Gx) :
@@ -584,17 +611,8 @@ lemma gx_has_witness_general (sorted : List AARectangle) (Gy Gx : List AARectang
           sortedGreedyAux_gy_mem tail (head :: Gy) Gx head (List.mem_cons_self head Gy)
         have : False := by
           have hSrc := sortedGreedyAux_gx_source tail (head :: Gy) Gx head hRinGx
-          have hSrcGy := sortedGreedyAux_gy_source tail (head :: Gy) Gx head hHeadInGy
-          simp only [List.mem_cons] at hSrc hSrcGy
-          rcases hSrc with hInTail | hInGyInit | hInGxInit
-          rcases hSrcGy with hInTail2 | hInGyInit2 | hInInit
-          <;> try simp at hInInit hInGxInit
-          all_goals {
-            first | exact hRnotInGy0 (List.mem_cons_of_mem head hInGyInit)
-                   | exact hRnotInGx0 hInGxInit
-                   | exact hRnotInGy0 (List.mem_cons_self head Gy)
-                   | sorry
-          }
+          have hHeadNotInTail : head ∉ tail := (List.nodup_cons.mp hNodup).1
+          exact Or.elim hSrc hHeadNotInTail hRnotInGx0
         exact this.elim
       case neg =>
         have hRnotInNewGy : R ∉ head :: Gy := by
@@ -603,7 +621,7 @@ lemma gx_has_witness_general (sorted : List AARectangle) (Gy Gx : List AARectang
           rcases h with hEq | hInGy
           · exact hReq hEq
           · exact hRnotInGy0 hInGy
-        exact IH (head :: Gy) Gx hRinGx hRnotInNewGy hRnotInGx0
+        exact IH (List.Nodup.of_cons hNodup) (head :: Gy) Gx hRinGx hRnotInNewGy hRnotInGx0
     case neg =>
       rw [if_neg hCond] at hRinGx ⊢
       have hWitnessExists : ∃ S ∈ Gy, ¬yOverlap head S := by
@@ -623,7 +641,7 @@ lemma gx_has_witness_general (sorted : List AARectangle) (Gy Gx : List AARectang
           rcases h with hEq | hInGx
           · exact hReq hEq
           · exact hRnotInGx0 hInGx
-        exact IH Gy (head :: Gx) hRinGx hRnotInGy0 hRnotInNewGx
+        exact IH (List.Nodup.of_cons hNodup) Gy (head :: Gx) hRinGx hRnotInGy0 hRnotInNewGx
 
 /-- If R ∈ Gx, there's a witness T ∈ Gy. 
     Key insight: when R was added to Gx, there existed T in Gy that blocked R.
@@ -632,7 +650,7 @@ lemma gx_has_witness_aux (sorted : List AARectangle) (hNodup : sorted.Nodup) (R 
     (hR : R ∈ (sortedGreedyAux sorted [] []).2)
     (hRsorted : R ∈ sorted) :
     ∃ T ∈ (sortedGreedyAux sorted [] []).1, ¬yOverlap R T := by
-  exact gx_has_witness_general sorted [] [] R hR (List.not_mem_nil R) (List.not_mem_nil R)
+  exact gx_has_witness_general sorted hNodup [] [] R hR (List.not_mem_nil R) (List.not_mem_nil R)
 
 /-- If R ∈ G_x, there exists a blocking witness T ∈ G_y. -/
 lemma gx_has_y_witness (G : List AARectangle) (hNodup : G.Nodup) (R : AARectangle) 
@@ -646,6 +664,162 @@ lemma gx_has_y_witness (G : List AARectangle) (hNodup : G.Nodup) (R : AARectangl
     have hPerm := List.perm_insertionSort (fun R S => xConflictDegree R G ≥ xConflictDegree S G) G
     exact hPerm.symm.nodup hNodup
   exact gx_has_witness_aux (sortByXConflictDegree G) hSortedNodup R hR hRinSorted
+
+/-! ## IndexOf Helper Lemmas (Task 01) -/
+
+lemma mem_take_of_indexOf_lt {α : Type} [DecidableEq α] {l : List α} {x : α} {i : Nat}
+    (hmem : x ∈ l) (h : l.indexOf x < i) : x ∈ l.take i := by
+  have hidx : l.indexOf x < l.length := List.indexOf_lt_length.mpr hmem
+  have heq : l[l.indexOf x] = x := List.getElem_indexOf hidx
+  rw [List.mem_take_iff_getElem]
+  use l.indexOf x
+  refine ⟨?_, heq⟩
+  show l.indexOf x < min i l.length
+  exact Nat.lt_min.mpr ⟨h, hidx⟩
+
+lemma mem_drop_of_indexOf_eq {α : Type} [DecidableEq α] {l : List α} {x : α} {i : Nat}
+    (hmem : x ∈ l) (h : l.indexOf x = i) : x ∈ l.drop i := by
+  have hidx : l.indexOf x < l.length := List.indexOf_lt_length.mpr hmem
+  subst h
+  have heq : l[l.indexOf x] = x := List.getElem_indexOf hidx
+  rw [List.mem_drop_iff_getElem]
+  use 0
+  refine ⟨by omega, by simp [List.getElem_drop, heq]⟩
+
+/-! ## Sort Properties (Task 02) -/
+
+lemma sortByXConflictDegree_sorted (G : List AARectangle) :
+    List.Sorted (fun R S => xConflictDegree R G ≥ xConflictDegree S G)
+                 (sortByXConflictDegree G) := by
+  unfold sortByXConflictDegree
+  have hTotal : IsTotal AARectangle (fun R S => xConflictDegree R G ≥ xConflictDegree S G) := by
+    constructor
+    intro R S
+    omega
+  have hTrans : IsTrans AARectangle (fun R S => xConflictDegree R G ≥ xConflictDegree S G) := by
+    constructor
+    intro R S T hRS hST
+    exact Nat.le_trans hST hRS
+  exact List.sorted_insertionSort (fun R S => xConflictDegree R G ≥ xConflictDegree S G) G
+
+/-! ## Position Tracking Lemma (Task 03) - Internal Only -/
+
+lemma gx_has_positioned_witness_internal (sorted : List AARectangle) (hNodup : sorted.Nodup)
+    (Gy Gx : List AARectangle) (S : AARectangle)
+    (hSinGx : S ∈ (sortedGreedyAux sorted Gy Gx).2)
+    (hSnotInGy0 : S ∉ Gy) (hSnotInGx0 : S ∉ Gx) (hSinSorted : S ∈ sorted) :
+    ∃ W ∈ (sortedGreedyAux sorted Gy Gx).1, W ∈ sorted ∧ ¬yOverlap S W ∧
+      sorted.indexOf W < sorted.indexOf S := by
+  induction sorted generalizing Gy Gx with
+  | nil => simp at hSinSorted
+  | cons head tail IH =>
+    rw [sortedGreedyAux] at hSinGx ⊢
+    by_cases hCond : ∀ T ∈ Gy, yOverlap head T
+    case pos =>
+      rw [if_pos hCond] at hSinGx ⊢
+      by_cases hSeq : S = head
+      case pos =>
+        subst S
+        exfalso
+        have hSrc := sortedGreedyAux_gx_source tail (head :: Gy) Gx head hSinGx
+        rcases hSrc with hInTail | hInInit
+        · exact (List.nodup_cons.mp hNodup).1 hInTail
+        · exact hSnotInGx0 hInInit
+      case neg =>
+        have hSinTail : S ∈ tail := (List.mem_cons.mp hSinSorted).resolve_left hSeq
+        have hNodupTail : tail.Nodup := (List.nodup_cons.mp hNodup).2
+        have hSnotInNewGy : S ∉ head :: Gy := by
+          intro h
+          rcases List.mem_cons.mp h with hEq | hInGy
+          · exact hSeq hEq
+          · exact hSnotInGy0 hInGy
+        obtain ⟨W, hWinGy, hWsorted, hnwit, hWpos⟩ :=
+          IH hNodupTail (head :: Gy) Gx hSinGx hSnotInNewGy hSnotInGx0 hSinTail
+        use W, hWinGy, List.mem_cons_of_mem head hWsorted, hnwit
+        have hNe : head ≠ W := by
+          intro hEq
+          subst W
+          exact (List.nodup_cons.mp hNodup).1 hWsorted
+        have hSeqNe : head ≠ S := Ne.symm hSeq
+        rw [List.indexOf_cons_ne tail hNe, List.indexOf_cons_ne tail hSeqNe]
+        omega
+    case neg =>
+      rw [if_neg hCond] at hSinGx ⊢
+      have hWitnessExists : ∃ T ∈ Gy, ¬yOverlap head T := by
+        push_neg at hCond
+        exact hCond
+      obtain ⟨witness, hwitInGy, hnwitHead⟩ := hWitnessExists
+      have hwitInFinalGy : witness ∈ (sortedGreedyAux tail Gy (head :: Gx)).1 :=
+        sortedGreedyAux_gy_grows tail Gy (head :: Gx) witness hwitInGy
+      by_cases hSeq : S = head
+      case pos =>
+        subst S
+        have hwitInSorted : witness ∈ head :: tail := by
+          have hSrc := sortedGreedyAux_gy_source tail Gy (head :: Gx) witness hwitInFinalGy
+          rcases hSrc with hInTail | hInGy
+          · exact List.mem_cons_of_mem head hInTail
+          · exact List.mem_cons_of_mem head (by
+              have : witness ∈ Gy := hInGy
+              sorry)
+        have hWpos : (head :: tail).indexOf witness < (head :: tail).indexOf head := by
+          sorry
+        use witness, hwitInFinalGy, hwitInSorted, hnwitHead, hWpos
+      case neg =>
+        have hSinTail : S ∈ tail := (List.mem_cons.mp hSinSorted).resolve_left hSeq
+        have hNodupTail : tail.Nodup := (List.nodup_cons.mp hNodup).2
+        have hSnotInNewGx : S ∉ head :: Gx := by
+          intro h
+          rcases List.mem_cons.mp h with hEq | hInGx
+          · exact hSeq hEq
+          · exact hSnotInGx0 hInGx
+        obtain ⟨W, hWinGy, hWsorted, hnwit, hWpos⟩ :=
+          IH hNodupTail Gy (head :: Gx) hSinGx hSnotInGy0 hSnotInNewGx hSinTail
+        use W, hWinGy, List.mem_cons_of_mem head hWsorted, hnwit
+        have hNe : head ≠ W := by
+          intro hEq
+          subst W
+          exact (List.nodup_cons.mp hNodup).1 hWsorted
+        have hSeqNe : head ≠ S := Ne.symm hSeq
+        rw [List.indexOf_cons_ne tail hNe, List.indexOf_cons_ne tail hSeqNe]
+        omega
+
+/-! ## Degree Dominant Witness Lemma (Task 04) - External API -/
+
+lemma gx_has_degree_dominant_witness (G : List AARectangle) (hNodup : G.Nodup)
+    (S : AARectangle) (hSinGx : S ∈ (sortedGreedy G).2) (hSinG : S ∈ G) :
+    ∃ W ∈ (sortedGreedy G).1, W ∈ G ∧ ¬yOverlap S W ∧ xConflictDegree W G ≥ xConflictDegree S G := by
+  simp only [sortedGreedy] at hSinGx ⊢
+  have hSortedNodup : (sortByXConflictDegree G).Nodup := by
+    unfold sortByXConflictDegree
+    have hPerm := List.perm_insertionSort (fun R S => xConflictDegree R G ≥ xConflictDegree S G) G
+    exact hPerm.symm.nodup hNodup
+  have hSsorted : S ∈ sortByXConflictDegree G := (sortByXConflictDegree_mem G S).mpr hSinG
+  obtain ⟨W, hWinGy, hWsorted, hnwit, hWpos⟩ :=
+    gx_has_positioned_witness_internal (sortByXConflictDegree G) hSortedNodup [] [] S
+      (by simpa using hSinGx) (by simp) (by simp) hSsorted
+  have hWmem : W ∈ G := (sortByXConflictDegree_mem G W).mp hWsorted
+  have hWdeg : xConflictDegree W G ≥ xConflictDegree S G := by
+    have hSorted := sortByXConflictDegree_sorted G
+    have hIdxW : (sortByXConflictDegree G).indexOf W < (sortByXConflictDegree G).length :=
+      List.indexOf_lt_length.mpr hWsorted
+    have hIdxS : (sortByXConflictDegree G).indexOf S < (sortByXConflictDegree G).length :=
+      List.indexOf_lt_length.mpr hSsorted
+    have hWget : (sortByXConflictDegree G).get ⟨(sortByXConflictDegree G).indexOf W, hIdxW⟩ = W :=
+      List.getElem_indexOf hIdxW
+    have hSget : (sortByXConflictDegree G).get ⟨(sortByXConflictDegree G).indexOf S, hIdxS⟩ = S :=
+      List.getElem_indexOf hIdxS
+    have hLe : (⟨(sortByXConflictDegree G).indexOf W, hIdxW⟩ : Fin _) ≤
+               (⟨(sortByXConflictDegree G).indexOf S, hIdxS⟩ : Fin _) := by
+      simp only [Fin.mk_le_mk]
+      exact Nat.le_of_lt hWpos
+    have hRefl : IsRefl AARectangle (fun R S => xConflictDegree R G ≥ xConflictDegree S G) :=
+      ⟨fun a => Nat.le_refl _⟩
+    let rel := fun R S : AARectangle => xConflictDegree R G ≥ xConflictDegree S G
+    have hRel := @List.Sorted.rel_get_of_le AARectangle rel hRefl (sortByXConflictDegree G)
+      hSorted ⟨_, hIdxW⟩ ⟨_, hIdxS⟩ hLe
+    rw [hWget, hSget] at hRel
+    exact hRel
+  exact ⟨W, hWinGy, hWmem, hnwit, hWdeg⟩
 
 /-- Key interval ordering lemma: intervals on a line have Helly property. -/
 lemma interval_helly (intervals : List (ℝ × ℝ)) 

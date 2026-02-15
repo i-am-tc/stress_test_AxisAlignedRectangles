@@ -324,3 +324,4 @@
 2026-02-14T02:16:54.719026Z  INFO ralph_core::event_loop: Injecting scratchpad (21913 chars) into prompt
 2026-02-14T02:16:54.719070Z  INFO ralph_core::event_loop: Injecting ready tasks (0 ready, 0 open, 5 closed) into prompt
 2026-02-14T02:29:33.909004Z  INFO ralph_core::event_loop: Wrapping up: max_runtime. 60 iterations in 24h 5m 27s. reason=max_runtime iterations=60 duration=24h 5m 27s
+2026-02-14T02:59:19.022718Z  INFO ralph_tui::app: Ctrl+C detected, signaling main loop
